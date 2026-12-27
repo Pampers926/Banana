@@ -131,7 +131,6 @@
     </div>
   </header>
 
-  <!-- Вход / регистрация (только логин и пароль) -->
   <div id="authScreen" class="auth-wrap">
     <div class="card">
       <h2 id="authTitle" style="margin-bottom:4px;font-size:20px;">Вход в Banana</h2>
@@ -156,7 +155,6 @@
     </div>
   </div>
 
-  <!-- Основная соцсеть -->
   <div id="appScreen" class="container hidden">
     <aside>
       <div class="card" style="padding:10px;">
@@ -175,7 +173,6 @@
     </aside>
 
     <main>
-      <!-- Лента -->
       <div id="tab-feed">
         <div class="card">
           <textarea id="postText" rows="2" placeholder="Что у вас нового?"></textarea>
@@ -191,7 +188,6 @@
         <div id="postsList"></div>
       </div>
 
-      <!-- Личная страница -->
       <div id="tab-profile" class="hidden">
         <div class="card">
           <div class="profile-banner">
@@ -224,7 +220,6 @@
         <div id="pagePosts"></div>
       </div>
 
-      <!-- Личные сообщения -->
       <div id="tab-dm" class="hidden">
         <div class="card">
           <h3 style="margin-bottom:10px;font-size:16px;">✉️ Личные сообщения</h3>
@@ -238,7 +233,6 @@
         </div>
       </div>
 
-      <!-- Общий чат -->
       <div id="tab-chat" class="hidden">
         <div class="card">
           <h3 style="margin-bottom:10px;font-size:16px;">💬 Общий чат миньонов</h3>
@@ -250,7 +244,6 @@
         </div>
       </div>
 
-      <!-- Звонки (WebRTC, без лимита участников) -->
       <div id="tab-calls" class="hidden">
         <div class="card">
           <h3 style="margin-bottom:8px;font-size:16px;">📹 Видеозвонки без ограничений</h3>
@@ -266,7 +259,6 @@
         </div>
       </div>
 
-      <!-- Люди -->
       <div id="tab-users" class="hidden">
         <div class="card">
           <h3 style="margin-bottom:12px;font-size:16px;">👥 Реальные пользователи</h3>
@@ -274,7 +266,6 @@
         </div>
       </div>
 
-      <!-- Админ-панель -->
       <div id="tab-admin" class="hidden">
         <div class="card">
           <h3 style="margin-bottom:10px;">🛡️ Админ-панель</h3>
@@ -327,7 +318,6 @@
     let activeDmPeer = null;
     let availableBadges = [];
 
-    // Тёмная тема
     function applyTheme(dark) {
       document.body.classList.toggle('dark', dark);
       document.getElementById('themeBtn').textContent = dark ? '☀️' : '🌙';
@@ -352,7 +342,7 @@
     }
 
     function toggleMode(e) {
-      e.preventDefault();
+      if (e) e.preventDefault();
       isRegister = !isRegister;
       document.getElementById('authTitle').textContent = isRegister ? 'Регистрация' : 'Вход в Banana';
       document.getElementById('authSubmit').textContent = isRegister ? 'Создать аккаунт' : 'Войти';
@@ -362,7 +352,7 @@
     }
 
     async function submitAuth() {
-      const username = document.getElementById('authUser').value;
+      const username = document.getElementById('authUser').value.trim();
       const password = document.getElementById('authPass').value;
       const avatar = document.getElementById('authAvatar').value;
       const res = await fetch(isRegister ? '/api/register' : '/api/login', {
@@ -382,6 +372,25 @@
       initApp();
     }
 
+    function renderMe() {
+      if (!me) return;
+      document.getElementById('userBar').classList.remove('hidden');
+      document.getElementById('meAvatar').innerHTML = avatarHtml(me.avatar);
+      document.getElementById('meName').textContent = me.username;
+      document.getElementById('profileAvatar').innerHTML = avatarHtml(me.avatar);
+      document.getElementById('profileName').textContent = me.username;
+      document.getElementById('profileBadges').innerHTML = badgesHtml(me.badges);
+    }
+
+    function initApp() {
+      if (!token || !me) return;
+      document.getElementById('authScreen').classList.add('hidden');
+      document.getElementById('appScreen').classList.remove('hidden');
+      renderMe();
+      loadPosts();
+      loadMessages();
+    }
+
     async function uploadAvatar(input) {
       const file = input.files[0];
       if (!file) return;
@@ -394,7 +403,7 @@
       });
       const data = await res.json();
       if (!res.ok) return alert(data.error || 'Ошибка загрузки');
-      token = data.token;
+      token = data.token || token;
       me = { ...me, ...data.user };
       localStorage.setItem('bvk_token', token);
       localStorage.setItem('bvk_user', JSON.stringify(me));
@@ -458,7 +467,7 @@
       });
       const data = await res.json();
       if (!res.ok) return alert(data.error || 'Не удалось сохранить профиль');
-      token = data.token;
+      token = data.token || token;
       me = data.user;
       localStorage.setItem('bvk_token', token);
       localStorage.setItem('bvk_user', JSON.stringify(me));
@@ -502,6 +511,7 @@
 
     async function loadPosts() {
       const res = await fetch('/api/posts');
+      if (!res.ok) return;
       const posts = await res.json();
       document.getElementById('postsList').innerHTML = posts.map(renderPost).join('');
       document.getElementById('statPosts').textContent = posts.length;
@@ -523,12 +533,13 @@
         body: form
       });
       if (!res.ok) {
-        const d = await res.json();
+        const d = await res.json().catch(() => ({}));
         return alert(d.error || 'Ошибка публикации');
       }
       document.getElementById('postText').value = '';
       fileInput.value = '';
       document.getElementById('imgName').textContent = '';
+      loadPosts();
     }
 
     async function addComment(postId) {
@@ -540,40 +551,71 @@
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
         body: JSON.stringify({ text })
       });
-      if (!res.ok) return alert((await res.json()).error || 'Ошибка');
+      if (!res.ok) return alert((await res.json().catch(() => ({}))).error || 'Ошибка');
       input.value = '';
+      loadPosts();
     }
 
     async function likePost(id) {
-      await fetch(`/api/posts/${id}/like`, {
+      const res = await fetch(`/api/posts/${id}/like`, {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + token }
       });
+      if (res.ok) loadPosts();
     }
 
     async function loadUsers() {
       const res = await fetch('/api/users');
+      if (!res.ok) return;
       const users = await res.json();
-      document.getElementById('usersList').innerHTML = users.map(u =>
-        `<div class="post-head" style="padding:8px;border-radius:16px;background:var(--soft);margin-bottom:8px;">
-          <div class="avatar" style="cursor:pointer;" onclick="openProfile(${u.id})">${avatarHtml(u.avatar)}</div>
+      const wrap = document.getElementById('usersList');
+      wrap.innerHTML = '';
+      users.forEach(u => {
+        const row = document.createElement('div');
+        row.className = 'post-head';
+        row.style.cssText = 'padding:8px;border-radius:16px;background:var(--soft);margin-bottom:8px;';
+        row.innerHTML = `
+          <div class="avatar" style="cursor:pointer;">${avatarHtml(u.avatar)}</div>
           <div style="flex:1;">
-            <span class="user-link" onclick="openProfile(${u.id})">${escapeHtml(u.username)}</span>${badgesHtml(u.badges)}
+            <span class="user-link">${escapeHtml(u.username)}</span>${badgesHtml(u.badges)}
             <div style="font-size:12.5px;color:var(--muted)">${escapeHtml(u.bio || u.status || '')}</div>
           </div>
-          ${me && u.id !== me.id ? `<button class="yellow small" onclick="startDm(${u.id}, '${escapeHtml(u.username).replace(/'/g, '')}')">✉️</button>` : ''}
-          <button class="soft small" onclick="openProfile(${u.id})">Открыть</button>
-        </div>`
-      ).join('');
+        `;
+        row.querySelector('.avatar').onclick = () => openProfile(u.id);
+        row.querySelector('.user-link').onclick = () => openProfile(u.id);
+        if (me && u.id !== me.id) {
+          const dmBtn = document.createElement('button');
+          dmBtn.className = 'yellow small';
+          dmBtn.textContent = '✉️';
+          dmBtn.onclick = () => startDm(u.id, u.username);
+          row.appendChild(dmBtn);
+        }
+        const openBtn = document.createElement('button');
+        openBtn.className = 'soft small';
+        openBtn.textContent = 'Открыть';
+        openBtn.onclick = () => openProfile(u.id);
+        row.appendChild(openBtn);
+        wrap.appendChild(row);
+      });
     }
 
-    // Личные сообщения
     async function loadDmPeers() {
       const res = await fetch('/api/users');
+      if (!res.ok) return;
       const users = (await res.json()).filter(u => me && u.id !== me.id);
-      document.getElementById('dmPeers').innerHTML = users.map(u =>
-        `<button class="${activeDmPeer && activeDmPeer.id === u.id ? 'yellow' : 'soft'} small" onclick="startDm(${u.id}, '${escapeHtml(u.username).replace(/'/g, '')}')">${escapeHtml(u.username)}</button>`
-      ).join('') || '<span style="font-size:13px;color:var(--muted);">Пока нет других пользователей</span>';
+      const wrap = document.getElementById('dmPeers');
+      wrap.innerHTML = '';
+      if (!users.length) {
+        wrap.innerHTML = '<span style="font-size:13px;color:var(--muted);">Пока нет других пользователей</span>';
+        return;
+      }
+      users.forEach(u => {
+        const btn = document.createElement('button');
+        btn.className = (activeDmPeer && activeDmPeer.id === u.id ? 'yellow' : 'soft') + ' small';
+        btn.textContent = u.username;
+        btn.onclick = () => startDm(u.id, u.username);
+        wrap.appendChild(btn);
+      });
     }
 
     async function startDm(peerId, peerName) {
@@ -581,6 +623,7 @@
       showTab('dm');
       document.getElementById('dmTitle').textContent = 'Диалог с ' + peerName;
       const res = await fetch('/api/dm/' + peerId, { headers: { Authorization: 'Bearer ' + token } });
+      if (!res.ok) return;
       const msgs = await res.json();
       const box = document.getElementById('dmBox');
       box.innerHTML = msgs.map(m =>
@@ -599,7 +642,7 @@
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
         body: JSON.stringify({ text })
       });
-      if (!res.ok) return alert((await res.json()).error || 'Ошибка');
+      if (!res.ok) return alert((await res.json().catch(() => ({}))).error || 'Ошибка');
       input.value = '';
     }
 
@@ -615,7 +658,6 @@
       }
     });
 
-    // Общий чат
     function appendMsg(m) {
       const box = document.getElementById('chatBox');
       box.innerHTML += `<div class="msg">
@@ -626,6 +668,7 @@
     }
     async function loadMessages() {
       const res = await fetch('/api/messages');
+      if (!res.ok) return;
       const msgs = await res.json();
       document.getElementById('chatBox').innerHTML = '';
       msgs.forEach(appendMsg);
@@ -636,8 +679,8 @@
       socket.emit('chat_message', { token, text: input.value });
       input.value = '';
     }
+    socket.on('chat_message', appendMsg);
 
-    // Админ-панель
     function openAdmin() {
       showTab('admin');
       if (adminToken) {
@@ -671,210 +714,3 @@
       if (bRes.status === 401) {
         adminToken = null;
         localStorage.removeItem('bvk_admin_token');
-        document.getElementById('adminLoginBox').classList.remove('hidden');
-        document.getElementById('adminPanel').classList.add('hidden');
-        return;
-      }
-      availableBadges = await bRes.json();
-      document.getElementById('badgesList').innerHTML = availableBadges.map(b =>
-        `<span class="badge">${escapeHtml(b.emoji)} ${escapeHtml(b.name)}</span>`
-      ).join('');
-
-      const uRes = await fetch('/api/users');
-      const users = await uRes.json();
-      const options = availableBadges.map(b => `<option value="${escapeHtml(b.emoji)}|${escapeHtml(b.name)}">${escapeHtml(b.emoji)} ${escapeHtml(b.name)}</option>`).join('');
-      document.getElementById('adminUsersList').innerHTML = users.map(u => `
-        <div class="post-head" style="background:var(--soft);padding:8px 12px;border-radius:16px;flex-wrap:wrap;">
-          <div style="flex:1;min-width:140px;">
-            <b>${escapeHtml(u.username)}</b> ${u.is_banned ? '<span style="color:#dc2626;font-size:12px;">(ЗАБАНЕН)</span>' : ''}
-            <div>${badgesHtml(u.badges)}</div>
-          </div>
-          <select id="bsel-${u.id}" style="width:auto;margin:0;">${options || '<option value="">Нет значков</option>'}</select>
-          <button class="yellow small" onclick="giveBadge(${u.id})">Выдать значок</button>
-          <button class="${u.is_banned ? 'soft' : 'danger'} small" onclick="toggleBan(${u.id}, ${!u.is_banned})">${u.is_banned ? 'Разбанить' : 'Бан'}</button>
-        </div>
-      `).join('');
-    }
-
-    async function createBadge() {
-      const emoji = document.getElementById('badgeEmoji').value.trim();
-      const name = document.getElementById('badgeName').value.trim();
-      const res = await fetch('/api/admin/badges', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-admin-token': adminToken },
-        body: JSON.stringify({ emoji, name })
-      });
-      if (!res.ok) return alert((await res.json()).error || 'Ошибка');
-      document.getElementById('badgeEmoji').value = '';
-      document.getElementById('badgeName').value = '';
-      loadAdminData();
-    }
-
-    async function giveBadge(uid) {
-      const val = document.getElementById('bsel-' + uid).value;
-      if (!val) return alert('Сначала создайте значок');
-      const [emoji, name] = val.split('|');
-      await fetch(`/api/admin/users/${uid}/badge`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-admin-token': adminToken },
-        body: JSON.stringify({ emoji, name })
-      });
-      loadAdminData();
-      loadPosts();
-    }
-
-    async function toggleBan(uid, ban) {
-      await fetch(`/api/admin/users/${uid}/ban`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-admin-token': adminToken },
-        body: JSON.stringify({ ban })
-      });
-      loadAdminData();
-    }
-
-    // WebRTC Групповые звонки
-    let localStream = null;
-    const peers = {};
-    let camOn = true;
-    let micOn = true;
-    const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
-
-    function addVideoTile(id, stream, label, muted = false) {
-      let tile = document.getElementById('vtile-' + id);
-      if (!tile) {
-        tile = document.createElement('div');
-        tile.className = 'video-tile';
-        tile.id = 'vtile-' + id;
-        tile.innerHTML = `<video autoplay playsinline ${muted ? 'muted' : ''}></video><div class="video-label">${escapeHtml(label)}</div>`;
-        document.getElementById('videoGrid').appendChild(tile);
-      }
-      tile.querySelector('video').srcObject = stream;
-    }
-
-    function createPeerConnection(socketId, label, initiator) {
-      const pc = new RTCPeerConnection(rtcConfig);
-      peers[socketId] = { pc, label };
-      if (localStream) localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
-
-      pc.onicecandidate = (e) => {
-        if (e.candidate) socket.emit('webrtc_ice', { to: socketId, candidate: e.candidate });
-      };
-      pc.ontrack = (e) => {
-        addVideoTile(socketId, e.streams[0], label, false);
-      };
-
-      if (initiator) {
-        pc.createOffer().then(offer => pc.setLocalDescription(offer)).then(() => {
-          socket.emit('webrtc_offer', { to: socketId, offer: pc.localDescription });
-        });
-      }
-      return pc;
-    }
-
-    async function joinCall() {
-      const roomId = document.getElementById('callRoomInput').value.trim() || 'general';
-      try {
-        localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-      } catch {
-        return alert('Не удалось получить доступ к камере/микрофону');
-      }
-      camOn = true; micOn = true;
-      addVideoTile('local', localStream, me.username + ' (Вы)', true);
-      document.getElementById('joinCallBtn').classList.add('hidden');
-      document.getElementById('leaveCallBtn').classList.remove('hidden');
-      document.getElementById('camBtn').classList.remove('hidden');
-      document.getElementById('micBtn').classList.remove('hidden');
-      socket.emit('call_join', { roomId, token });
-    }
-
-    function leaveCall() {
-      socket.emit('call_leave');
-      Object.values(peers).forEach(p => p.pc.close());
-      for (const k in peers) delete peers[k];
-      if (localStream) localStream.getTracks().forEach(t => t.stop());
-      localStream = null;
-      document.getElementById('videoGrid').innerHTML = '';
-      document.getElementById('joinCallBtn').classList.remove('hidden');
-      document.getElementById('leaveCallBtn').classList.add('hidden');
-      document.getElementById('camBtn').classList.add('hidden');
-      document.getElementById('micBtn').classList.add('hidden');
-    }
-
-    function toggleCam() {
-      if (!localStream) return;
-      camOn = !camOn;
-      localStream.getVideoTracks().forEach(t => t.enabled = camOn);
-      document.getElementById('camBtn').textContent = camOn ? '📷 Камера: ВКЛ' : '📷 Камера: ВЫКЛ';
-    }
-
-    function toggleMic() {
-      if (!localStream) return;
-      micOn = !micOn;
-      localStream.getAudioTracks().forEach(t => t.enabled = micOn);
-      document.getElementById('micBtn').textContent = micOn ? '🎙️ Микрофон: ВКЛ' : '🎙️ Микрофон: ВЫКЛ';
-    }
-
-    socket.on('call_peers', (list) => {
-      list.forEach(p => createPeerConnection(p.socketId, p.username, true));
-    });
-    socket.on('call_user_joined', (p) => {
-      createPeerConnection(p.socketId, p.username, false);
-    });
-    socket.on('webrtc_offer', async ({ from, offer }) => {
-      const pc = peers[from]?.pc || createPeerConnection(from, 'Участник', false);
-      await pc.setRemoteDescription(offer);
-      const answer = await pc.createAnswer();
-      await pc.setLocalDescription(answer);
-      socket.emit('webrtc_answer', { to: from, answer });
-    });
-    socket.on('webrtc_answer', async ({ from, answer }) => {
-      if (peers[from]) await peers[from].pc.setRemoteDescription(answer);
-    });
-    socket.on('webrtc_ice', async ({ from, candidate }) => {
-      if (peers[from]) await peers[from].pc.addIceCandidate(candidate).catch(() => {});
-    });
-    socket.on('call_user_left', ({ socketId }) => {
-      if (peers[socketId]) { peers[socketId].pc.close(); delete peers[socketId]; }
-      document.getElementById('vtile-' + socketId)?.remove();
-    });
-
-    function renderMe() {
-      document.getElementById('meName').textContent = me.username;
-      document.getElementById('meAvatar').innerHTML = avatarHtml(me.avatar);
-      document.getElementById('profileName').textContent = me.username;
-      document.getElementById('profileAvatar').innerHTML = avatarHtml(me.avatar);
-      document.getElementById('profileBadges').innerHTML = badgesHtml(me.badges);
-    }
-
-    socket.on('new_post', p => {
-      document.getElementById('postsList').insertAdjacentHTML('afterbegin', renderPost(p));
-      const stat = document.getElementById('statPosts');
-      stat.textContent = Number(stat.textContent || 0) + 1;
-    });
-    socket.on('new_comment', c => {
-      const box = document.getElementById('comments-' + c.post_id);
-      if (box) box.insertAdjacentHTML('beforeend', renderComment(c));
-    });
-    socket.on('update_like', ({ id, likes }) => {
-      const el = document.getElementById('likes-' + id);
-      if (el) el.textContent = likes;
-    });
-    socket.on('chat_message', appendMsg);
-
-    function initApp() {
-      document.getElementById('authScreen').classList.add('hidden');
-      document.getElementById('appScreen').classList.remove('hidden');
-      document.getElementById('userBar').classList.remove('hidden');
-      renderMe();
-      loadPosts();
-      loadMessages();
-    }
-
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(() => {});
-    }
-
-    if (token && me) initApp();
-  </script>
-</body>
-</html>
