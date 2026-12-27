@@ -2,8 +2,9 @@
   "name": "bebebe",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "main": "server.js",
   "scripts": {
+    "start": "node server.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
@@ -17,5 +18,6 @@
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.5.0",
     "socket.io": "^4.8.4",
+    "sql.js": "^1.12.0"
   }
 }
