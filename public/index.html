@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>БананВК — Соцсеть Миньонов</title>
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#2764a5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Banana" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    :root {
+      --yellow: #f5d423;
+      --blue: #2764a5;
+      --bg: #eef0f4;
+      --card: #ffffff;
+      --text: #1c1e21;
+      --muted: #65676b;
+      --border: #e0e4e8;
+      --soft: #f2f4f7;
+      --link: #2a5885;
+    }
+    body.dark {
+      --bg: #0f1115;
+      --card: #1a1d24;
+      --text: #eef1f5;
+      --muted: #9aa3b2;
+      --border: #2a2f3a;
+      --soft: #232833;
+      --link: #7cb2f0;
+      --blue: #1e3a5f;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); transition: background 0.2s, color 0.2s; }
+    header {
+      background: var(--blue); color: #fff; padding: 10px 20px;
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 4px solid var(--yellow); position: sticky; top: 0; z-index: 10;
+      border-radius: 0 0 20px 20px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.12);
+    }
+    .logo { font-size: 20px; font-weight: 800; color: var(--yellow); display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .container { max-width: 1040px; margin: 18px auto; padding: 0 12px; display: grid; grid-template-columns: 210px 1fr 240px; gap: 16px; }
+    @media (max-width: 820px) { .container { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card); border-radius: 22px; padding: 16px;
+      border: 1px solid var(--border); margin-bottom: 14px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+    }
+    button {
+      background: var(--blue); color: #fff; border: none; padding: 9px 16px;
+      border-radius: 999px; cursor: pointer; font-weight: 600; font-size: 13.5px;
+      transition: transform 0.1s, opacity 0.15s;
+    }
+    button:hover { opacity: 0.92; }
+    button:active { transform: scale(0.97); }
+    button.yellow { background: var(--yellow); color: #111; }
+    button.soft { background: var(--soft); color: var(--text); }
+    button.danger { background: #dc2626; color: #fff; }
+    button.small { padding: 6px 12px; font-size: 12.5px; }
+    input, textarea, select {
+      width: 100%; padding: 10px 14px; border: 1px solid var(--border);
+      border-radius: 18px; margin-bottom: 8px; font-size: 14px;
+      background: var(--soft); color: var(--text); outline: none;
+    }
+    textarea { resize: vertical; }
+    .nav-item {
+      display: block; width: 100%; text-align: left; background: none;
+      color: var(--link); padding: 9px 14px; border-radius: 999px;
+      margin-bottom: 4px; font-weight: 500;
+    }
+    .nav-item.active, .nav-item:hover { background: var(--soft); font-weight: 700; }
+    .post-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .user-link { color: var(--link); font-weight: 700; cursor: pointer; }
+    .user-link:hover { text-decoration: underline; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 3px;
+      background: var(--soft); border: 1px solid var(--border);
+      padding: 1px 7px; border-radius: 999px; font-size: 11.5px; margin-left: 4px;
+    }
+    .avatar {
+      width: 42px; height: 42px; border-radius: 50%; background: var(--yellow);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; overflow: hidden; flex-shrink: 0; border: 2px solid var(--border);
+    }
+    .avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .post-img { width: 100%; max-height: 460px; object-fit: cover; border-radius: 18px; margin-bottom: 10px; display: block; }
+    .comments { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+    .comment { display: flex; gap: 8px; margin-bottom: 8px; font-size: 13.5px; }
+    .comment .avatar { width: 30px; height: 30px; font-size: 14px; }
+    .comment-box { background: var(--soft); border-radius: 16px; padding: 7px 12px; flex: 1; }
+    .chat-box {
+      height: 320px; overflow-y: auto; border: 1px solid var(--border);
+      border-radius: 18px; padding: 12px; margin-bottom: 10px; background: var(--soft);
+    }
+    .msg { margin-bottom: 8px; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+    .dm-bubble { padding: 8px 12px; border-radius: 16px; max-width: 78%; margin-bottom: 8px; font-size: 14px; background: var(--card); border: 1px solid var(--border); }
+    .dm-bubble.mine { margin-left: auto; background: var(--blue); color: #fff; border: none; }
+    .err { color: #ff5b5b; font-size: 13px; margin-bottom: 8px; }
+    .hidden { display: none !important; }
+    .auth-wrap { max-width: 370px; margin: 70px auto; padding: 0 12px; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .file-label {
+      display: inline-block; background: var(--soft); color: var(--link);
+      padding: 7px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+    }
+    .stat-row { display: flex; justify-content: space-between; font-size: 13px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+    .stat-row:last-child { border-bottom: none; }
+    .profile-banner { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+    .bio-text { font-size: 14px; color: var(--muted); margin-top: 6px; white-space: pre-wrap; }
+    .video-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 12px; }
+    .video-tile { background: #111; border-radius: 18px; overflow: hidden; position: relative; aspect-ratio: 4/3; border: 2px solid var(--border); }
+    .video-tile video { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .video-label { position: absolute; bottom: 8px; left: 8px; background: rgba(0,0,0,0.65); color: #fff; padding: 3px 10px; border-radius: 999px; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo" onclick="openFeed()">Banana</div>
+    <div class="row">
+      <button id="themeBtn" class="soft small" onclick="toggleTheme()">🌙</button>
+      <button id="adminHeaderBtn" class="soft small" onclick="openAdmin()">🛡️</button>
+      <div id="userBar" class="hidden row">
+        <div id="meAvatar" class="avatar" style="width:32px;height:32px;font-size:15px;cursor:pointer;" onclick="openProfile(me.id)"></div>
+        <span id="meName" style="font-weight:600;font-size:14px;cursor:pointer;" onclick="openProfile(me.id)"></span>
+        <button class="yellow small" onclick="logout()">Выйти</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Вход / регистрация (только логин и пароль) -->
+  <div id="authScreen" class="auth-wrap">
+    <div class="card">
+      <h2 id="authTitle" style="margin-bottom:4px;font-size:20px;">Вход в Banana</h2>
+      <p style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">Без почты и номера телефона — только логин и пароль</p>
+      <div id="authErr" class="err"></div>
+      <input id="authUser" placeholder="Придумайте или введите логин" />
+      <input id="authPass" type="password" placeholder="Пароль (от 4 символов)" />
+      <div id="avatarRow" class="hidden">
+        <label style="font-size:12.5px;color:var(--muted);display:block;margin-bottom:4px;">Стартовый миньон:</label>
+        <select id="authAvatar">
+          <option value="😎">😎 Крутой Кевин</option>
+          <option value="🤪">🤪 Весёлый Боб</option>
+          <option value="🤓">🤓 Умный Стюарт</option>
+          <option value="🍌">🍌 Банановый</option>
+          <option value="👑">👑 Король Боб</option>
+        </select>
+      </div>
+      <button id="authSubmit" style="width:100%;" onclick="submitAuth()">Войти</button>
+      <p style="margin-top:12px;font-size:13px;text-align:center;">
+        <a href="#" id="toggleAuth" style="color:var(--link);text-decoration:none;font-weight:600;" onclick="toggleMode(event)">Нет аккаунта? Зарегистрироваться</a>
+      </p>
+    </div>
+  </div>
+
+  <!-- Основная соцсеть -->
+  <div id="appScreen" class="container hidden">
+    <aside>
+      <div class="card" style="padding:10px;">
+        <button class="nav-item" id="nav-profile" onclick="openProfile(me.id)">👤 Моя страница</button>
+        <button class="nav-item active" id="nav-feed" onclick="showTab('feed')">📰 Моя Лента</button>
+        <button class="nav-item" id="nav-dm" onclick="showTab('dm')">✉️ Личные сообщения</button>
+        <button class="nav-item" id="nav-chat" onclick="showTab('chat')">💬 Общий чат</button>
+        <button class="nav-item" id="nav-calls" onclick="showTab('calls')">📹 Звонки</button>
+        <button class="nav-item" id="nav-users" onclick="showTab('users')">👥 Люди</button>
+      </div>
+      <div class="card" style="text-align:center;">
+        <div id="profileAvatar" class="avatar" style="width:74px;height:74px;font-size:34px;margin:0 auto 8px;cursor:pointer;" onclick="openProfile(me.id)"></div>
+        <div id="profileName" class="user-link" style="margin-bottom:4px;" onclick="openProfile(me.id)"></div>
+        <div id="profileBadges" style="margin-bottom:6px;"></div>
+      </div>
+    </aside>
+
+    <main>
+      <!-- Лента -->
+      <div id="tab-feed">
+        <div class="card">
+          <textarea id="postText" rows="2" placeholder="Что у вас нового?"></textarea>
+          <div class="row" style="justify-content:space-between;">
+            <label class="file-label">
+              🖼️ Фото
+              <input type="file" id="postImage" accept="image/*" class="hidden" onchange="document.getElementById('imgName').textContent = this.files[0]?.name || ''" />
+            </label>
+            <span id="imgName" style="font-size:12px;color:var(--muted);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+            <button onclick="createPost()">Опубликовать</button>
+          </div>
+        </div>
+        <div id="postsList"></div>
+      </div>
+
+      <!-- Личная страница -->
+      <div id="tab-profile" class="hidden">
+        <div class="card">
+          <div class="profile-banner">
+            <div style="text-align:center;">
+              <div id="pageAvatar" class="avatar" style="width:92px;height:92px;font-size:42px;margin:0 auto 8px;"></div>
+              <label id="pageAvatarBtn" class="file-label hidden">
+                📷 Сменить фото
+                <input type="file" accept="image/*" class="hidden" onchange="uploadAvatar(this)" />
+              </label>
+            </div>
+            <div style="flex:1;min-width:200px;">
+              <div class="row">
+                <h2 id="pageName" style="font-size:22px;"></h2>
+                <span id="pageBadges"></span>
+              </div>
+              <div id="pageBio" class="bio-text"></div>
+              <div id="otherProfileActions" class="row hidden" style="margin-top:10px;">
+                <button class="yellow small" id="dmFromProfileBtn">✉️ Написать сообщение</button>
+              </div>
+              <div id="profileEditor" class="hidden" style="margin-top:12px;">
+                <label style="font-size:12px;color:var(--muted);">Имя пользователя:</label>
+                <input id="editUsernameInput" placeholder="Новое имя" />
+                <label style="font-size:12px;color:var(--muted);">Описание:</label>
+                <textarea id="bioInput" rows="2" placeholder="Расскажите о себе..."></textarea>
+                <button class="yellow small" onclick="saveProfile()">Сохранить профиль</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div id="pagePosts"></div>
+      </div>
+
+      <!-- Личные сообщения -->
+      <div id="tab-dm" class="hidden">
+        <div class="card">
+          <h3 style="margin-bottom:10px;font-size:16px;">✉️ Личные сообщения</h3>
+          <div id="dmPeers" class="row" style="margin-bottom:10px;"></div>
+          <div id="dmTitle" style="font-weight:700;margin-bottom:8px;color:var(--link);">Выберите собеседника</div>
+          <div id="dmBox" class="chat-box"></div>
+          <div class="row">
+            <input id="dmInput" placeholder="Написать личное сообщение..." style="margin:0;flex:1;" onkeydown="if(event.key==='Enter')sendDm()" />
+            <button onclick="sendDm()">Отправить</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Общий чат -->
+      <div id="tab-chat" class="hidden">
+        <div class="card">
+          <h3 style="margin-bottom:10px;font-size:16px;">💬 Общий чат миньонов</h3>
+          <div id="chatBox" class="chat-box"></div>
+          <div class="row">
+            <input id="chatInput" placeholder="Написать сообщение..." style="margin:0;flex:1;" onkeydown="if(event.key==='Enter')sendMsg()" />
+            <button onclick="sendMsg()">Отправить</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Звонки (WebRTC, без лимита участников) -->
+      <div id="tab-calls" class="hidden">
+        <div class="card">
+          <h3 style="margin-bottom:8px;font-size:16px;">📹 Видеозвонки без ограничений</h3>
+          <p style="font-size:12.5px;color:var(--muted);margin-bottom:10px;">Введите название комнаты (например, <b>general</b>) и нажмите «Войти в звонок».</p>
+          <div class="row">
+            <input id="callRoomInput" value="general" placeholder="Название комнаты" style="margin:0;max-width:200px;" />
+            <button id="joinCallBtn" class="yellow" onclick="joinCall()">📞 Войти в звонок</button>
+            <button id="leaveCallBtn" class="danger hidden" onclick="leaveCall()">Выйти</button>
+            <button id="camBtn" class="soft hidden" onclick="toggleCam()">📷 Камера: ВКЛ</button>
+            <button id="micBtn" class="soft hidden" onclick="toggleMic()">🎙️ Микрофон: ВКЛ</button>
+          </div>
+          <div id="videoGrid" class="video-grid"></div>
+        </div>
+      </div>
+
+      <!-- Люди -->
+      <div id="tab-users" class="hidden">
+        <div class="card">
+          <h3 style="margin-bottom:12px;font-size:16px;">👥 Реальные пользователи</h3>
+          <div id="usersList"></div>
+        </div>
+      </div>
+
+      <!-- Админ-панель -->
+      <div id="tab-admin" class="hidden">
+        <div class="card">
+          <h3 style="margin-bottom:10px;">🛡️ Админ-панель</h3>
+          <div id="adminLoginBox">
+            <p style="font-size:13px;color:var(--muted);margin-bottom:8px;">Введите пароль администратора:</p>
+            <div class="row">
+              <input id="adminPassInput" type="password" placeholder="Пароль админа" style="margin:0;flex:1;" onkeydown="if(event.key==='Enter')loginAdmin()" />
+              <button onclick="loginAdmin()">Войти</button>
+            </div>
+            <div id="adminErr" class="err" style="margin-top:6px;"></div>
+          </div>
+
+          <div id="adminPanel" class="hidden">
+            <h4 style="margin:10px 0 6px;">✨ Создать свой значок</h4>
+            <div class="row">
+              <input id="badgeEmoji" placeholder="Смайлик (напр. 🔥)" style="margin:0;max-width:140px;" />
+              <input id="badgeName" placeholder="Название (напр. Легенда)" style="margin:0;flex:1;" />
+              <button class="yellow" onclick="createBadge()">Добавить</button>
+            </div>
+            <div id="badgesList" style="margin:10px 0;"></div>
+
+            <h4 style="margin:14px 0 8px;">👥 Пользователи (бан и выдача значков)</h4>
+            <div id="adminUsersList"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <aside>
+      <div class="card">
+        <h4 style="margin-bottom:8px;">🍌 О сети</h4>
+        <p style="font-size:13px;color:var(--muted);line-height:1.45;">
+          Тот же самый Вк без цензуры без рекламы
+        </p>
+      </div>
+      <div class="card">
+        <h4 style="margin-bottom:6px;">📊 Статистика</h4>
+        <div class="stat-row"><span>Постов в ленте</span><b id="statPosts">0</b></div>
+        <div class="stat-row"><span>Статус сервера</span><b style="color:#22c55e;">Online</b></div>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    const socket = io();
+    let isRegister = false;
+    let token = localStorage.getItem('bvk_token');
+    let me = JSON.parse(localStorage.getItem('bvk_user') || 'null');
+    let adminToken = localStorage.getItem('bvk_admin_token');
+    let activeDmPeer = null;
+    let availableBadges = [];
+
+    // Тёмная тема
+    function applyTheme(dark) {
+      document.body.classList.toggle('dark', dark);
+      document.getElementById('themeBtn').textContent = dark ? '☀️' : '🌙';
+      localStorage.setItem('bvk_dark', dark ? '1' : '0');
+    }
+    function toggleTheme() { applyTheme(!document.body.classList.contains('dark')); }
+    applyTheme(localStorage.getItem('bvk_dark') === '1');
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    }
+
+    function avatarHtml(av) {
+      if (av && (av.startsWith('/') || av.startsWith('http'))) {
+        return `<img src="${escapeHtml(av)}" alt="avatar" />`;
+      }
+      return escapeHtml(av || '😎');
+    }
+
+    function badgesHtml(list) {
+      return (list || []).map(b => `<span class="badge" title="${escapeHtml(b.name)}">${escapeHtml(b.emoji)} ${escapeHtml(b.name)}</span>`).join('');
+    }
+
+    function toggleMode(e) {
+      e.preventDefault();
+      isRegister = !isRegister;
+      document.getElementById('authTitle').textContent = isRegister ? 'Регистрация' : 'Вход в Banana';
+      document.getElementById('authSubmit').textContent = isRegister ? 'Создать аккаунт' : 'Войти';
+      document.getElementById('toggleAuth').textContent = isRegister ? 'Уже есть аккаунт? Войти' : 'Нет аккаунта? Зарегистрироваться';
+      document.getElementById('avatarRow').classList.toggle('hidden', !isRegister);
+      document.getElementById('authErr').textContent = '';
+    }
+
+    async function submitAuth() {
+      const username = document.getElementById('authUser').value;
+      const password = document.getElementById('authPass').value;
+      const avatar = document.getElementById('authAvatar').value;
+      const res = await fetch(isRegister ? '/api/register' : '/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password, avatar })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        document.getElementById('authErr').textContent = data.error || 'Ошибка';
+        return;
+      }
+      token = data.token;
+      me = data.user;
+      localStorage.setItem('bvk_token', token);
+      localStorage.setItem('bvk_user', JSON.stringify(me));
+      initApp();
+    }
+
+    async function uploadAvatar(input) {
+      const file = input.files[0];
+      if (!file) return;
+      const form = new FormData();
+      form.append('avatar', file);
+      const res = await fetch('/api/avatar', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token },
+        body: form
+      });
+      const data = await res.json();
+      if (!res.ok) return alert(data.error || 'Ошибка загрузки');
+      token = data.token;
+      me = { ...me, ...data.user };
+      localStorage.setItem('bvk_token', token);
+      localStorage.setItem('bvk_user', JSON.stringify(me));
+      renderMe();
+      loadPosts();
+      openProfile(me.id);
+    }
+
+    function logout() {
+      localStorage.removeItem('bvk_token');
+      localStorage.removeItem('bvk_user');
+      location.reload();
+    }
+
+    function showTab(name) {
+      ['feed', 'profile', 'dm', 'chat', 'calls', 'users', 'admin'].forEach(t => document.getElementById('tab-' + t).classList.add('hidden'));
+      document.getElementById('tab-' + name).classList.remove('hidden');
+      document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+      const nav = document.getElementById('nav-' + name);
+      if (nav) nav.classList.add('active');
+      if (name === 'users') loadUsers();
+      if (name === 'dm') loadDmPeers();
+    }
+
+    function openFeed() { if (me) showTab('feed'); }
+
+    async function openProfile(userId) {
+      const res = await fetch('/api/users/' + userId);
+      if (!res.ok) return;
+      const { user, posts } = await res.json();
+      showTab('profile');
+      document.getElementById('pageAvatar').innerHTML = avatarHtml(user.avatar);
+      document.getElementById('pageName').textContent = user.username;
+      document.getElementById('pageBadges').innerHTML = badgesHtml(user.badges);
+      document.getElementById('pageBio').textContent = user.bio || 'Описание пока не добавлено.';
+
+      const isMe = me && user.id === me.id;
+      document.getElementById('profileEditor').classList.toggle('hidden', !isMe);
+      document.getElementById('pageAvatarBtn').classList.toggle('hidden', !isMe);
+      document.getElementById('otherProfileActions').classList.toggle('hidden', isMe);
+
+      if (isMe) {
+        document.getElementById('editUsernameInput').value = user.username;
+        document.getElementById('bioInput').value = user.bio || '';
+      } else {
+        document.getElementById('dmFromProfileBtn').onclick = () => startDm(user.id, user.username);
+      }
+
+      document.getElementById('pagePosts').innerHTML = posts.length
+        ? posts.map(renderPost).join('')
+        : '<div class="card" style="color:var(--muted);text-align:center;">Пока нет записей</div>';
+    }
+
+    async function saveProfile() {
+      const username = document.getElementById('editUsernameInput').value.trim();
+      const bio = document.getElementById('bioInput').value;
+      const res = await fetch('/api/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ username, bio })
+      });
+      const data = await res.json();
+      if (!res.ok) return alert(data.error || 'Не удалось сохранить профиль');
+      token = data.token;
+      me = data.user;
+      localStorage.setItem('bvk_token', token);
+      localStorage.setItem('bvk_user', JSON.stringify(me));
+      renderMe();
+      loadPosts();
+      openProfile(me.id);
+    }
+
+    function renderComment(c) {
+      return `<div class="comment">
+        <div class="avatar" style="cursor:pointer;" onclick="openProfile(${c.user_id})">${avatarHtml(c.avatar)}</div>
+        <div class="comment-box">
+          <span class="user-link" onclick="openProfile(${c.user_id})">${escapeHtml(c.username)}</span>${badgesHtml(c.badges)}
+          <div>${escapeHtml(c.text)}</div>
+        </div>
+      </div>`;
+    }
+
+    function renderPost(p) {
+      const comments = (p.comments || []).map(renderComment).join('');
+      return `<div class="card" id="post-${p.id}">
+        <div class="post-head">
+          <div class="avatar" style="cursor:pointer;" onclick="openProfile(${p.user_id})">${avatarHtml(p.avatar)}</div>
+          <div>
+            <span class="user-link" onclick="openProfile(${p.user_id})">${escapeHtml(p.username)}</span>${badgesHtml(p.badges)}
+            <div style="font-size:12px;color:var(--muted)">${new Date(p.created_at).toLocaleString()}</div>
+          </div>
+        </div>
+        ${p.text ? `<p style="margin-bottom:10px;white-space:pre-wrap;font-size:14.5px;">${escapeHtml(p.text)}</p>` : ''}
+        ${p.image ? `<img class="post-img" src="${escapeHtml(p.image)}" alt="Фото поста" />` : ''}
+        <button class="yellow small" onclick="likePost(${p.id})">🍌 Нравится <span id="likes-${p.id}">${p.likes}</span></button>
+        <div class="comments">
+          <div id="comments-${p.id}">${comments}</div>
+          <div class="row" style="margin-top:8px;">
+            <input id="cinput-${p.id}" placeholder="Написать комментарий..." style="margin:0;padding:8px 12px;flex:1;" onkeydown="if(event.key==='Enter')addComment(${p.id})" />
+            <button class="small" onclick="addComment(${p.id})">Отправить</button>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    async function loadPosts() {
+      const res = await fetch('/api/posts');
+      const posts = await res.json();
+      document.getElementById('postsList').innerHTML = posts.map(renderPost).join('');
+      document.getElementById('statPosts').textContent = posts.length;
+    }
+
+    async function createPost() {
+      const text = document.getElementById('postText').value;
+      const fileInput = document.getElementById('postImage');
+      const file = fileInput.files[0];
+      if (!text.trim() && !file) return;
+
+      const form = new FormData();
+      form.append('text', text);
+      if (file) form.append('image', file);
+
+      const res = await fetch('/api/posts', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token },
+        body: form
+      });
+      if (!res.ok) {
+        const d = await res.json();
+        return alert(d.error || 'Ошибка публикации');
+      }
+      document.getElementById('postText').value = '';
+      fileInput.value = '';
+      document.getElementById('imgName').textContent = '';
+    }
+
+    async function addComment(postId) {
+      const input = document.getElementById('cinput-' + postId);
+      const text = input.value.trim();
+      if (!text) return;
+      const res = await fetch(`/api/posts/${postId}/comments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ text })
+      });
+      if (!res.ok) return alert((await res.json()).error || 'Ошибка');
+      input.value = '';
+    }
+
+    async function likePost(id) {
+      await fetch(`/api/posts/${id}/like`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token }
+      });
+    }
+
+    async function loadUsers() {
+      const res = await fetch('/api/users');
+      const users = await res.json();
+      document.getElementById('usersList').innerHTML = users.map(u =>
+        `<div class="post-head" style="padding:8px;border-radius:16px;background:var(--soft);margin-bottom:8px;">
+          <div class="avatar" style="cursor:pointer;" onclick="openProfile(${u.id})">${avatarHtml(u.avatar)}</div>
+          <div style="flex:1;">
+            <span class="user-link" onclick="openProfile(${u.id})">${escapeHtml(u.username)}</span>${badgesHtml(u.badges)}
+            <div style="font-size:12.5px;color:var(--muted)">${escapeHtml(u.bio || u.status || '')}</div>
+          </div>
+          ${me && u.id !== me.id ? `<button class="yellow small" onclick="startDm(${u.id}, '${escapeHtml(u.username).replace(/'/g, '')}')">✉️</button>` : ''}
+          <button class="soft small" onclick="openProfile(${u.id})">Открыть</button>
+        </div>`
+      ).join('');
+    }
+
+    // Личные сообщения
+    async function loadDmPeers() {
+      const res = await fetch('/api/users');
+      const users = (await res.json()).filter(u => me && u.id !== me.id);
+      document.getElementById('dmPeers').innerHTML = users.map(u =>
+        `<button class="${activeDmPeer && activeDmPeer.id === u.id ? 'yellow' : 'soft'} small" onclick="startDm(${u.id}, '${escapeHtml(u.username).replace(/'/g, '')}')">${escapeHtml(u.username)}</button>`
+      ).join('') || '<span style="font-size:13px;color:var(--muted);">Пока нет других пользователей</span>';
+    }
+
+    async function startDm(peerId, peerName) {
+      activeDmPeer = { id: peerId, name: peerName };
+      showTab('dm');
+      document.getElementById('dmTitle').textContent = 'Диалог с ' + peerName;
+      const res = await fetch('/api/dm/' + peerId, { headers: { Authorization: 'Bearer ' + token } });
+      const msgs = await res.json();
+      const box = document.getElementById('dmBox');
+      box.innerHTML = msgs.map(m =>
+        `<div class="dm-bubble ${m.from_id === me.id ? 'mine' : ''}">${escapeHtml(m.text)}</div>`
+      ).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function sendDm() {
+      if (!activeDmPeer) return alert('Сначала выберите собеседника');
+      const input = document.getElementById('dmInput');
+      const text = input.value.trim();
+      if (!text) return;
+      const res = await fetch('/api/dm/' + activeDmPeer.id, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ text })
+      });
+      if (!res.ok) return alert((await res.json()).error || 'Ошибка');
+      input.value = '';
+    }
+
+    socket.on('dm_message', (m) => {
+      if (!me || !activeDmPeer) return;
+      const isThisChat =
+        (m.from_id === me.id && m.to_id === activeDmPeer.id) ||
+        (m.from_id === activeDmPeer.id && m.to_id === me.id);
+      if (isThisChat) {
+        const box = document.getElementById('dmBox');
+        box.innerHTML += `<div class="dm-bubble ${m.from_id === me.id ? 'mine' : ''}">${escapeHtml(m.text)}</div>`;
+        box.scrollTop = box.scrollHeight;
+      }
+    });
+
+    // Общий чат
+    function appendMsg(m) {
+      const box = document.getElementById('chatBox');
+      box.innerHTML += `<div class="msg">
+        <div class="avatar" style="width:28px;height:28px;font-size:13px;cursor:pointer;" onclick="${m.user_id ? `openProfile(${m.user_id})` : ''}">${avatarHtml(m.avatar)}</div>
+        <div><span class="user-link" onclick="${m.user_id ? `openProfile(${m.user_id})` : ''}">${escapeHtml(m.username)}:</span> ${escapeHtml(m.text)}</div>
+      </div>`;
+      box.scrollTop = box.scrollHeight;
+    }
+    async function loadMessages() {
+      const res = await fetch('/api/messages');
+      const msgs = await res.json();
+      document.getElementById('chatBox').innerHTML = '';
+      msgs.forEach(appendMsg);
+    }
+    function sendMsg() {
+      const input = document.getElementById('chatInput');
+      if (!input.value.trim()) return;
+      socket.emit('chat_message', { token, text: input.value });
+      input.value = '';
+    }
+
+    // Админ-панель
+    function openAdmin() {
+      showTab('admin');
+      if (adminToken) {
+        document.getElementById('adminLoginBox').classList.add('hidden');
+        document.getElementById('adminPanel').classList.remove('hidden');
+        loadAdminData();
+      }
+    }
+
+    async function loginAdmin() {
+      const password = document.getElementById('adminPassInput').value;
+      const res = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        document.getElementById('adminErr').textContent = data.error || 'Неверный пароль';
+        return;
+      }
+      adminToken = data.adminToken;
+      localStorage.setItem('bvk_admin_token', adminToken);
+      document.getElementById('adminLoginBox').classList.add('hidden');
+      document.getElementById('adminPanel').classList.remove('hidden');
+      loadAdminData();
+    }
+
+    async function loadAdminData() {
+      const bRes = await fetch('/api/admin/badges', { headers: { 'x-admin-token': adminToken } });
+      if (bRes.status === 401) {
+        adminToken = null;
+        localStorage.removeItem('bvk_admin_token');
+        document.getElementById('adminLoginBox').classList.remove('hidden');
+        document.getElementById('adminPanel').classList.add('hidden');
+        return;
+      }
+      availableBadges = await bRes.json();
+      document.getElementById('badgesList').innerHTML = availableBadges.map(b =>
+        `<span class="badge">${escapeHtml(b.emoji)} ${escapeHtml(b.name)}</span>`
+      ).join('');
+
+      const uRes = await fetch('/api/users');
+      const users = await uRes.json();
+      const options = availableBadges.map(b => `<option value="${escapeHtml(b.emoji)}|${escapeHtml(b.name)}">${escapeHtml(b.emoji)} ${escapeHtml(b.name)}</option>`).join('');
+      document.getElementById('adminUsersList').innerHTML = users.map(u => `
+        <div class="post-head" style="background:var(--soft);padding:8px 12px;border-radius:16px;flex-wrap:wrap;">
+          <div style="flex:1;min-width:140px;">
+            <b>${escapeHtml(u.username)}</b> ${u.is_banned ? '<span style="color:#dc2626;font-size:12px;">(ЗАБАНЕН)</span>' : ''}
+            <div>${badgesHtml(u.badges)}</div>
+          </div>
+          <select id="bsel-${u.id}" style="width:auto;margin:0;">${options || '<option value="">Нет значков</option>'}</select>
+          <button class="yellow small" onclick="giveBadge(${u.id})">Выдать значок</button>
+          <button class="${u.is_banned ? 'soft' : 'danger'} small" onclick="toggleBan(${u.id}, ${!u.is_banned})">${u.is_banned ? 'Разбанить' : 'Бан'}</button>
+        </div>
+      `).join('');
+    }
+
+    async function createBadge() {
+      const emoji = document.getElementById('badgeEmoji').value.trim();
+      const name = document.getElementById('badgeName').value.trim();
+      const res = await fetch('/api/admin/badges', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-admin-token': adminToken },
+        body: JSON.stringify({ emoji, name })
+      });
+      if (!res.ok) return alert((await res.json()).error || 'Ошибка');
+      document.getElementById('badgeEmoji').value = '';
+      document.getElementById('badgeName').value = '';
+      loadAdminData();
+    }
+
+    async function giveBadge(uid) {
+      const val = document.getElementById('bsel-' + uid).value;
+      if (!val) return alert('Сначала создайте значок');
+      const [emoji, name] = val.split('|');
+      await fetch(`/api/admin/users/${uid}/badge`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-admin-token': adminToken },
+        body: JSON.stringify({ emoji, name })
+      });
+      loadAdminData();
+      loadPosts();
+    }
+
+    async function toggleBan(uid, ban) {
+      await fetch(`/api/admin/users/${uid}/ban`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-admin-token': adminToken },
+        body: JSON.stringify({ ban })
+      });
+      loadAdminData();
+    }
+
+    // WebRTC Групповые звонки
+    let localStream = null;
+    const peers = {};
+    let camOn = true;
+    let micOn = true;
+    const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+
+    function addVideoTile(id, stream, label, muted = false) {
+      let tile = document.getElementById('vtile-' + id);
+      if (!tile) {
+        tile = document.createElement('div');
+        tile.className = 'video-tile';
+        tile.id = 'vtile-' + id;
+        tile.innerHTML = `<video autoplay playsinline ${muted ? 'muted' : ''}></video><div class="video-label">${escapeHtml(label)}</div>`;
+        document.getElementById('videoGrid').appendChild(tile);
+      }
+      tile.querySelector('video').srcObject = stream;
+    }
+
+    function createPeerConnection(socketId, label, initiator) {
+      const pc = new RTCPeerConnection(rtcConfig);
+      peers[socketId] = { pc, label };
+      if (localStream) localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+
+      pc.onicecandidate = (e) => {
+        if (e.candidate) socket.emit('webrtc_ice', { to: socketId, candidate: e.candidate });
+      };
+      pc.ontrack = (e) => {
+        addVideoTile(socketId, e.streams[0], label, false);
+      };
+
+      if (initiator) {
+        pc.createOffer().then(offer => pc.setLocalDescription(offer)).then(() => {
+          socket.emit('webrtc_offer', { to: socketId, offer: pc.localDescription });
+        });
+      }
+      return pc;
+    }
+
+    async function joinCall() {
+      const roomId = document.getElementById('callRoomInput').value.trim() || 'general';
+      try {
+        localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      } catch {
+        return alert('Не удалось получить доступ к камере/микрофону');
+      }
+      camOn = true; micOn = true;
+      addVideoTile('local', localStream, me.username + ' (Вы)', true);
+      document.getElementById('joinCallBtn').classList.add('hidden');
+      document.getElementById('leaveCallBtn').classList.remove('hidden');
+      document.getElementById('camBtn').classList.remove('hidden');
+      document.getElementById('micBtn').classList.remove('hidden');
+      socket.emit('call_join', { roomId, token });
+    }
+
+    function leaveCall() {
+      socket.emit('call_leave');
+      Object.values(peers).forEach(p => p.pc.close());
+      for (const k in peers) delete peers[k];
+      if (localStream) localStream.getTracks().forEach(t => t.stop());
+      localStream = null;
+      document.getElementById('videoGrid').innerHTML = '';
+      document.getElementById('joinCallBtn').classList.remove('hidden');
+      document.getElementById('leaveCallBtn').classList.add('hidden');
+      document.getElementById('camBtn').classList.add('hidden');
+      document.getElementById('micBtn').classList.add('hidden');
+    }
+
+    function toggleCam() {
+      if (!localStream) return;
+      camOn = !camOn;
+      localStream.getVideoTracks().forEach(t => t.enabled = camOn);
+      document.getElementById('camBtn').textContent = camOn ? '📷 Камера: ВКЛ' : '📷 Камера: ВЫКЛ';
+    }
+
+    function toggleMic() {
+      if (!localStream) return;
+      micOn = !micOn;
+      localStream.getAudioTracks().forEach(t => t.enabled = micOn);
+      document.getElementById('micBtn').textContent = micOn ? '🎙️ Микрофон: ВКЛ' : '🎙️ Микрофон: ВЫКЛ';
+    }
+
+    socket.on('call_peers', (list) => {
+      list.forEach(p => createPeerConnection(p.socketId, p.username, true));
+    });
+    socket.on('call_user_joined', (p) => {
+      createPeerConnection(p.socketId, p.username, false);
+    });
+    socket.on('webrtc_offer', async ({ from, offer }) => {
+      const pc = peers[from]?.pc || createPeerConnection(from, 'Участник', false);
+      await pc.setRemoteDescription(offer);
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      socket.emit('webrtc_answer', { to: from, answer });
+    });
+    socket.on('webrtc_answer', async ({ from, answer }) => {
+      if (peers[from]) await peers[from].pc.setRemoteDescription(answer);
+    });
+    socket.on('webrtc_ice', async ({ from, candidate }) => {
+      if (peers[from]) await peers[from].pc.addIceCandidate(candidate).catch(() => {});
+    });
+    socket.on('call_user_left', ({ socketId }) => {
+      if (peers[socketId]) { peers[socketId].pc.close(); delete peers[socketId]; }
+      document.getElementById('vtile-' + socketId)?.remove();
+    });
+
+    function renderMe() {
+      document.getElementById('meName').textContent = me.username;
+      document.getElementById('meAvatar').innerHTML = avatarHtml(me.avatar);
+      document.getElementById('profileName').textContent = me.username;
+      document.getElementById('profileAvatar').innerHTML = avatarHtml(me.avatar);
+      document.getElementById('profileBadges').innerHTML = badgesHtml(me.badges);
+    }
+
+    socket.on('new_post', p => {
+      document.getElementById('postsList').insertAdjacentHTML('afterbegin', renderPost(p));
+      const stat = document.getElementById('statPosts');
+      stat.textContent = Number(stat.textContent || 0) + 1;
+    });
+    socket.on('new_comment', c => {
+      const box = document.getElementById('comments-' + c.post_id);
+      if (box) box.insertAdjacentHTML('beforeend', renderComment(c));
+    });
+    socket.on('update_like', ({ id, likes }) => {
+      const el = document.getElementById('likes-' + id);
+      if (el) el.textContent = likes;
+    });
+    socket.on('chat_message', appendMsg);
+
+    function initApp() {
+      document.getElementById('authScreen').classList.add('hidden');
+      document.getElementById('appScreen').classList.remove('hidden');
+      document.getElementById('userBar').classList.remove('hidden');
+      renderMe();
+      loadPosts();
+      loadMessages();
+    }
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+
+    if (token && me) initApp();
+  </script>
+</body>
+</html>
